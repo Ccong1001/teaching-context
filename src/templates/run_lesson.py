@@ -22,10 +22,18 @@ def teacher_rules(data,layer,extra):
         if k not in keys:
             keys.append(k)
     layers=LAYERS[:LAYERS.index(layer)+1]
-    pins=json.loads(read(HERE/'lesson-constraints.json'))
     paths=[SKILLS/n/'SKILL.md' for n in ('teaching-design','teacher-script')]
     paths.extend(RULES[k] for k in keys)
     paths.extend(SKILLS/'teaching-design/references'/(n+'.md') for n in layers[1:])
+    docs=load_documents(paths)
+    for row in active(keys,layers):
+        key='feedback/'+row['id']
+        require(key not in docs,'重复的生效反馈')
+        docs[key]=row['rule']+'\n验收动作\n'+row['test']
+    return docs
+
+def load_documents(paths):
+    pins=json.loads(read(HERE/'lesson-constraints.json'))
     docs={}
     for path in paths:
         name=path.relative_to(HERE.parent).as_posix()
@@ -34,11 +42,16 @@ def teacher_rules(data,layer,extra):
         require(body.strip() and hashlib.sha256(body.encode()).hexdigest()==pins.get(name),
                 '教师规范与已核版本不符，先复核并同步 '+name)
         docs[name]=body
-    for row in active(keys,layers):
-        key='feedback/'+row['id']
-        require(key not in docs,'重复的生效反馈')
-        docs[key]=row['rule']+'\n验收动作\n'+row['test']
+    return docs
+
+def course_rules():
+    docs=load_documents([SKILLS/n/'SKILL.md' for n in ('course-analysis','lesson-planning')]+
+                        [RULES['学情'],RULES['作答'],HERE/'writing-and-layout.md',HERE/'teaching-sop.md'])
+    # Only the authorized preparation stage belongs in the planning packet.
+    src=docs.pop('templates/teaching-sop.md')
+    require(src.count('## Gate 3')==src.count('## Gate 4')==1,'需复核备课流程分界')
+    docs['templates/teaching-sop.md#gate-3']=src[src.index('## Gate 3'):src.index('## Gate 4')].strip()
     return docs
 
 if __name__ == '__main__':
-    cli('teacher', RULES['讲稿'],teacher_rules)
+    cli('teacher', RULES['讲稿'],teacher_rules,course_rules)

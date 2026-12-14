@@ -64,6 +64,9 @@ def prepare(goal,raw,excerpts,cells,options):
         cell=json.loads(read(f))['cells'][int(index)]
         add('notebook-'+cell['cell_type'],''.join(cell['source']),Path(f).name+'#'+index)
     require(goal.strip() and docs,'缺少学习任务或材料')
+    return prepare_selected(goal,docs,options)
+
+def prepare_selected(goal,docs,options):
     corpus=goal+'\n'+'\n'.join(d['text'] for d in docs.values())
     code='code' in options or any(d['kind']=='notebook-code' or d['name'].endswith('.py') for d in docs.values()) or bool(re.search(r'代码|编程|手写实现|\b(def |forward|python|torch\.)',corpus,re.I))
     multi=len(docs)>1 or 'merge' in options

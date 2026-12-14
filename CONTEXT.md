@@ -1,8 +1,8 @@
 # Teaching Agent · 给新对话的项目背景
 
-公开源码与规范版本 `f2725315cbf1c87b`，共 36 个文件。
+公开源码与规范版本 `9d4f116a26a68ce3`，共 37 个文件。
 
-**本版已复现合成检查**，其中包含预期失败和已知限制。
+**本版已复现合成检查**，其中包含预期失败和已知限制。 源码或规范已更新，人工说明以首版为基准，请对照自动结构和源码判断。
 
 这是一个由 Agent 和本地 Python 工作流协作的教学项目。目标是让学生能用自己的材料独立学习，也让教师能依据同一组事实设计课堂。讨论时请区分当前实现、已复现的缺陷和未来方案。涉及具体行为时请核对源码，无法读取时请说明。
 
@@ -27,14 +27,15 @@
 
 | 模块 | 项目内导入 | 顶层函数 | 文件摘要 |
 | --- | --- | --- | --- |
+| [core.course](src/core/course.py) | core.design, core.modules, core.workflow | index, ordered, validate, render, planning_rules, load, select, attach, validate_coverage, cli | `43d02da5da` |
 | [core.design](src/core/design.py) | core.modules | fields, records, validate_plan, ids, validate_steps, checkpoints, segments, validate_replay | `c308db5c8a` |
-| [core.modules](src/core/modules.py) | — | require, read, verified, load_rules, prepare | `e9e6cf9faa` |
-| [core.workflow](src/core/workflow.py) | core.design, core.modules | digest, packet, validate, append, event, restore, record, main, cli | `5f0dc93218` |
+| [core.modules](src/core/modules.py) | — | require, read, verified, load_rules, prepare, prepare_selected | `f1903d0930` |
+| [core.workflow](src/core/workflow.py) | core.course, core.design, core.modules | digest, packet, validate, append, event, restore, record, validate_options, main, cli | `b48eabb116` |
 | [self-study.guide](src/self-study/guide.py) | self-study.study | sections, heading, body | `29859d6e0a` |
-| [self-study.run](src/self-study/run.py) | core.workflow | — | `6999cf01f2` |
+| [self-study.run](src/self-study/run.py) | core.modules, core.workflow | course_rules | `bb3f4f574b` |
 | [self-study.study](src/self-study/study.py) | — | require, prose, field, block, heading, origin, render, check, revise, read, main | `84958d00a1` |
 | [templates.feedback_manager](src/templates/feedback_manager.py) | — | load, active, norm, save, main | `c2fd83ca62` |
-| [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | teacher_rules | `8fe688d87f` |
+| [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | teacher_rules, load_documents, course_rules | `93d630db85` |
 | [templates.teaching_entry](src/templates/teaching_entry.py) | templates.feedback_manager | apply_order, private_context, main | `d207e01be8` |
 
 ## 设计说明（人工维护）

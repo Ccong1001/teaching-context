@@ -11,7 +11,7 @@ STUDENT = ROOT / "self-study/run.py"
 TEACHER = ROOT / "templates/run_lesson.py"
 
 
-def probe(work):
+def probe(work, legacy=False):
     def invoke(entry, *args, reject=None):
         proc = subprocess.run([sys.executable, "-B", entry, *args], cwd=work,
                               capture_output=True, text=True)
@@ -60,17 +60,26 @@ def probe(work):
     expect("05 teacher design has script rules without full course SOP",
            "templates/teaching-sop.md" not in t["documents"]
            and "templates/data-science/general/teacher-scripts.md" in t["documents"])
-    extra = invoke(TEACHER, "branch", "extended", "--from-session", "student",
-                   "--layer", "data-science-foundations", "--include", "code")
-    expect("06 branch adds domain documents, does not apply new code selection",
-           any(k.endswith("data-science-foundations.md") for k in extra["documents"])
-           and "core/technical.md" not in extra["rules"])
+    overlay = ("branch", "extended", "--from-session", "student",
+               "--layer", "data-science-foundations", "--include", "code")
+    if legacy:
+        extra = invoke(TEACHER, *overlay)
+        expect("06 branch adds domain documents, does not apply new code selection",
+               any(k.endswith("data-science-foundations.md") for k in extra["documents"])
+               and "core/technical.md" not in extra["rules"])
+    else:
+        invoke(TEACHER, *overlay, reject="--include")
+        expect("06 branch rejects changed code selection", not (work / "extended").exists())
     coded = invoke(TEACHER, "start", "fresh", *options, "--include", "code")
     expect("07 fresh start with identical override loads technical rules",
            "core/technical.md" in coded["rules"])
-    changed = invoke(STUDENT, "branch", "new-goal", "--from-session", "student",
-                     "--goal", "仅需比较两段路程")
-    expect("07b goal override in branch is ignored", changed["request"] == goal)
+    override = ("branch", "new-goal", "--from-session", "student", "--goal", "仅需比较两段路程")
+    if legacy:
+        changed = invoke(STUDENT, *override)
+        expect("07b goal override in branch is ignored", changed["request"] == goal)
+    else:
+        invoke(STUDENT, *override, reject="--goal")
+        expect("07b branch rejects changed goal", not (work / "new-goal").exists())
     a = dict(id="a", after=[], claims=["rate"], input="路程与用时", transition="按时间求比值",
              result="速率", check="单位", anchor="速率定义", premise="除法",
              derivation="单位时间的路程", representation="比值", rebuild="代入总量")
@@ -115,5 +124,8 @@ def probe(work):
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--legacy", action="store_true", help="Expect the old behavior on a pre-fix checkout")
     with tempfile.TemporaryDirectory() as tmp:
-        probe(Path(tmp))
+        probe(Path(tmp), parser.parse_args().legacy)
