@@ -1,12 +1,40 @@
 # 系统架构
 
-公开源码与规范版本 `9d4f116a26a68ce3`，共 37 个文件。
+**第 2 版 · 课程规划与单元交接**　源码与规范摘要 `6f7a66b9566cde08`
 
-**本版已复现合成检查**，其中包含预期失败和已知限制。 源码或规范已更新，人工说明以首版为基准，请对照自动结构和源码判断。
+课程样例复现了 3 个单元、2 条路线和 2 项独立任务。单节探针记录了 14 个观察点，包含已知缺陷。
+
+## 两种任务入口
+
+完整课程使用对应端的 `course` 命令。学生端和教师端各自规划。明确只需要一篇笔记或一节讲稿时，直接走单节流程。
+
+```text
+授权材料、总目标、逐项目标、学习起点
+  ↓
+课程计划 ── 知识前提、来源、首次讲解位置、复用位置
+  ├── 可读学习指导 ── 初学与复习路线、独立任务
+  └── 选择单元 ── 课程版本、范围、材料、目标与检查项
+                   ↓
+单节任务 ─────→ 来源分析 → 分端底稿 → 正文 → 独立预审
+                                         ├── 修订后再审
+                                         └── 人工审核或阻断
+```
+
+## 课程层如何交接
+
+Agent 将要求拆成逐项目标，并说明知识之间的依赖、每条路线的起点和独立任务允许的帮助。程序核对引用、前提、目标和任务归属。计划通过后可导出指导，状态为 `planned`。此时尚未生成各篇教材或课堂材料。
+
+用 `start --course … --scope … --unit …` 启动单元。程序检查交付端、范围、计划版本和适用规则。按首次讲解和复用知识选出相关输入，传递的是被选中的整份授权材料。预审者收到单元目标和检查项，需逐项核对覆盖情况。
+
+## 单元层如何生产
+
+学生端需要让读者独立重建结论，教师端还要安排示范、追问和课堂检查。工作流保存来源分析、底稿、正文、审核和修订记录。角色标识、版本与摘录可由程序核对，语义质量仍需独立判断。导出物是待人工审核的 Markdown。
 
 ## 当前源码结构（自动生成）
 
 `student` → `src/self-study/run.py` · `teacher` → `src/templates/run_lesson.py`
+
+课程命令　course start、course submit、course guide、course status、course next
 
 单节命令　start、branch、next、submit、status、run、export
 
@@ -29,15 +57,3 @@
 | [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | teacher_rules, load_documents, course_rules | `93d630db85` |
 | [templates.teaching_entry](src/templates/teaching_entry.py) | templates.feedback_manager | apply_order, private_context, main | `d207e01be8` |
 
-## 设计说明（人工维护）
-
-学习者想独立完成的任务决定内容范围。例如，同样给出两班准确率，目标可以是算出总准确率，也可以是解释分组趋势为何与总体趋势相反。第二个目标还要处理样本权重变化。只确认材料被引用过，无法判断两个目标是否都被覆盖。
-
-## 单节生产
-
-1. 学生端 self-study/run.py 与教师端 templates/run_lesson.py 调用同一套 core/workflow.py。调用者显式指定目标和材料，core/modules.py 读取文本或所选 Notebook 单元，按条件加载教学规范。
-2. Agent 写出来源分析，区分已观察表现、自述、未知项，记录关键主张、条件及出处。目标和材料相同的任务可从已有分析分支。
-3. 学生底稿要说明读者靠哪些前提重建结论。教师底稿还要安排课堂停点、追问和检查。core/design.py 检查步骤依赖与定位信息，两个分支各自写作。
-4. 独立预审者核对正文、材料与适用规范。需要修订时重新写作、再审。工作流检查角色标识、版本及证据字段，最后导出 Markdown 供人工判断。
-
-Python 负责读取、组织、验证和保存阶段结果。模型或人工负责理解、教学判断和内容创作。运行器自身不调用模型。单节之外的章节组织、跨篇引用和课堂多件交付有不同的验收需求。

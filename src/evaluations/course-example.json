@@ -1,0 +1,26 @@
+{
+  "title": "分段运动中的平均速率",
+  "scopeNote": "本节讨论路程、用时和平均速率的关系。每段用时均为正，路程与时间使用统一单位。位移和平均速度留到矢量部分。",
+  "sourceUse": {"S1": "定义与单位", "S2": "分段加权、等时条件和两组对照记录"},
+  "knowledge": [
+    {"id":"rate","title":"平均速率","condition":"总用时为正，路程按实际经过的路径累计。","requires":[],
+     "refs":[{"source":"S1","quote":"总用时为正时，平均速率等于总路程除以总用时。"}]},
+    {"id":"weight","title":"时间权重","condition":"各段速率对应各自的用时，所有时长占比之和为 1。","requires":["rate"],
+     "refs":[{"source":"S2","quote":"分段平均速率按各段用时占总用时的比例加权。"}]},
+    {"id":"equal","title":"算术平均的适用范围","condition":"两段用时相等可直接平均。路程相同不能保证用时相等。","requires":["weight"],
+     "refs":[{"source":"S2","quote":"两段用时相等时，两段速率的算术平均值等于全程平均速率。"}]}
+  ],
+  "units": [
+    {"id":"principles","title":"路程与时间","purpose":"明确全程平均速率中分子和分母的含义。","depth":"能从一段骑行记录中还原路程，并统一分钟和小时。","teaches":["rate"],"uses":[]},
+    {"id":"derive","title":"从总量到分段加权","purpose":"将全程路程写成各段路程之和，得到各段速率在最终结果中的系数。","depth":"能从总量定义推导权重，并用量纲和权重之和检查结果。","teaches":["weight"],"uses":["rate"]},
+    {"id":"compare","title":"等时与等距","purpose":"比较同一组分段速率在不同限制下得到的全程结果。","depth":"能判断简化算法的适用条件，并给出一个使简化失效的反例。","teaches":["equal"],"uses":["rate","weight"]}
+  ],
+  "checks": [
+    {"id":"R1","unit":"derive","knowledge":["rate","weight"],"task":"一段骑行以 12 千米每小时骑行 10 分钟，另一段以 24 千米每小时骑行 20 分钟。列出各段路程，分别用总量与加权两种方法核对全程平均速率。","support":"允许查看平均速率的定义，独立写出两个权重。"},
+    {"id":"R2","unit":"compare","knowledge":["weight","equal"],"task":"两段速率分别为 12 和 24 千米每小时。若两段各骑行 20 分钟，与两段各骑行 4 千米相比，哪一次能够直接取算术平均？用实际用时说明。","support":"独立判断，可用计算器核对算术。"}
+  ],
+  "routes": [
+    {"id":"learn","title":"初次学习","entry":"适合能换算基本单位、尚未接触分段加权的读者。","known":[],"units":["principles","derive","compare"]},
+    {"id":"review","title":"复习选法","entry":"适合已经能从速率和时长求路程，需要辨别等时和等距的读者。","known":["rate"],"units":["derive","compare"]}
+  ]
+}
