@@ -135,3 +135,49 @@ def validate_replay(result,packet):
         require(row['quote'] in body,'摘录不在对应步骤 '+key)
         require(row['state'] in ('pass','revise') and
                 (row['state']=='pass' or result.get('issues')),'步骤缺陷须退回')
+
+
+def validate_product(product, mode):
+    """Validate the protocol-4 endpoint contract without changing its contents."""
+    require(mode in ('student', 'teacher'), '未知成品端')
+    kind = 'note' if mode == 'student' else 'lesson'
+    criteria = ({'hierarchy', 'reasoning', 'reread'} if kind == 'note' else
+                {'presentation', 'facilitation', 'remediation'})
+    require(isinstance(product, dict) and set(product) == {'kind', 'instructions', 'criteria'},
+            '成品约定字段不符')
+    require(product['kind'] == kind, '成品类型与交付端不符')
+    for name, keys in (('instructions', {'design', 'draft', 'revise', 'review'}),
+                       ('criteria', criteria)):
+        values = product[name]
+        require(isinstance(values, dict) and set(values) == keys, '成品约定缺项或多项 '+name)
+        require(all(isinstance(v, str) and v.strip() for v in values.values()),
+                '成品约定须为非空文本 '+name)
+
+
+def validate_product_review(result, packet):
+    """Check only product-specific rows; common review fields belong to workflow."""
+    require(isinstance(packet, dict) and isinstance(packet.get('product'), dict),
+            '缺少成品约定')
+    product = packet['product']
+    mode = 'student' if product.get('kind') == 'note' else 'teacher'
+    validate_product(product, packet.get('mode', mode))
+    draft = packet.get('draft')
+    require(isinstance(draft, str) and draft.strip(), '缺少成品正文')
+    require(isinstance(result, dict), '成品审阅须为对象')
+    rows = result.get('product_review')
+    require(isinstance(rows, dict) and rows.keys() == product['criteria'].keys(),
+            '成品审阅缺项或混入其他端项目')
+    # Check contiguous spans. Removing a comment must not manufacture a quote.
+    spans = re.split(r'<!--.*?(?:-->|\Z)', draft, flags=re.S)
+    for name, row in rows.items():
+        require(isinstance(row, dict) and set(row) == {'quote', 'finding', 'state'},
+                '成品审阅字段不符 '+name)
+        require(all(isinstance(v, str) and v.strip() for v in row.values()),
+                '成品审阅字段须为非空文本 '+name)
+        require(any(row['quote'] in span for span in spans), '成品摘录不在可见正文 '+name)
+        require(row['state'] in ('pass', 'revise'), '未知成品审阅状态 '+name)
+        if row['state'] == 'revise':
+            issues = result.get('issues')
+            require(isinstance(issues, list) and issues and
+                    all(isinstance(i, str) and i.strip() for i in issues) and
+                    result.get('verdict') == 'revise', '成品缺陷须列出问题并退回 '+name)

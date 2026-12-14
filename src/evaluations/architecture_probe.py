@@ -1,4 +1,4 @@
-"""Describe the v3 boundary using temporary synthetic inputs, without invoking any model."""
+"""Exercise product-specific review and the shared plan using temporary synthetic inputs, without invoking any model."""
 import json
 from pathlib import Path
 import subprocess
@@ -38,6 +38,11 @@ def probe(work, legacy=False):
     condition = "计算损失时应排除填充标签。"
     (work / "source.md").write_text(fact + condition, encoding="utf-8")
     options = ("--goal", goal, "--raw", "source.md")
+    if not legacy:
+        theory = invoke(STUDENT, "start", "theory", *options)
+        expect("01a unmarked topics use concepts without an example obligation",
+               theory["structure"] == "concepts" and "给 example 对象" not in theory["instruction"])
+        options += ("--structure", "steps")
     start = invoke(STUDENT, "start", "student", *options)
     other = invoke(TEACHER, "start", "teacher", *options)
     expect("01 identical plan packets for matching inputs", start == other)
@@ -48,18 +53,22 @@ def probe(work, legacy=False):
                     dict(id="causal", statement=fact, condition="从左向右", decision="定义",
                          use="teach", refs=[dict(source="S1", quote=fact)])])
     submit(STUDENT, "student", dict(plan, example={}), reject="缺少具体内容 input")
-    print("02 concept plan requires example fields")
+    print("02 procedural plan requires example fields")
     plan["example"] = dict(input="第 2 行", conventions="从零编号",
                            expected="键位置 0 至 2", contrast="双向注意力可见后续位置")
     s = submit(STUDENT, "student", plan)
     t = submit(TEACHER, "teacher", plan)
     expect("03 missing requested condition still reaches design",
            s["phase"] == t["phase"] == "design" and condition not in str(s["plan"]))
-    expect("04 student collection guide absent from v3 document set",
+    expect("04 single unit uses student note rules",
            set(s["documents"]) == {"self-study/learn/study-guide.md"})
     expect("05 teacher design has script rules without full course SOP",
            "templates/teaching-sop.md" not in t["documents"]
            and "templates/data-science/general/teacher-scripts.md" in t["documents"])
+    if not legacy:
+        expect("05a common analysis then separate products",
+               "product" not in start and s["product"]["kind"] == "note"
+               and t["product"]["kind"] == "lesson")
     overlay = ("branch", "extended", "--from-session", "student",
                "--layer", "data-science-foundations", "--include", "code")
     if legacy:
@@ -103,6 +112,11 @@ def probe(work, legacy=False):
         for step in (a, b)}, evidence={
             k: dict(rule=docs[k].strip().splitlines()[0], quote=fact,
                     reason="所有规则故意复用同一段摘录", state="pass") for k in packet["checks"]})
+    if not legacy:
+        submit(STUDENT, "student", fake, actor="synthetic-reviewer", reject="成品审阅缺项")
+        print("10a review without product evidence rejected")
+        fake["product_review"] = {key: dict(quote=fact, finding="刻意复用一条结论", state="pass")
+                                  for key in packet["product"]["criteria"]}
     submit(STUDENT, "student", fake, reject="预审与写作者必须分离")
     print("11 author cannot submit own review under same actor")
     end = submit(STUDENT, "student", fake, actor="synthetic-reviewer")
@@ -116,7 +130,7 @@ def probe(work, legacy=False):
         try:
             Guide(note)
         except ValueError as error:
-            expect("13 legacy guide rejects ordinary v3 export", "主线缺少定位" in str(error))
+            expect("13 legacy guide rejects ordinary unmarked export", "主线缺少定位" in str(error))
         else:
             raise RuntimeError("Recheck legacy guide compatibility")
     finally:

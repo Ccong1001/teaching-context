@@ -244,6 +244,8 @@ def cli(mode,rules,argv):
         require(not saved,'已有指导，请新建版本')
         plan=json.loads(read(a.reply))
         validate(plan,req)
+        require(all('structure' in unit for unit in plan['units']),
+                '每讲须选择 concepts 或 steps，不能用未声明的教学顺序代替知识结构')
         append(a.folder,'outline.json',dict(plan=plan,digest=digest([req,plan])))
     if a.action=='guide':
         require(plan,'尚未提交学习指导')
