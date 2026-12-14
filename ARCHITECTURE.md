@@ -1,5 +1,35 @@
 # 系统架构
 
+公开源码与规范版本 `f2725315cbf1c87b`，共 36 个文件。
+
+**本版已复现合成检查**，其中包含预期失败和已知限制。
+
+## 当前源码结构（自动生成）
+
+`student` → `src/self-study/run.py` · `teacher` → `src/templates/run_lesson.py`
+
+单节命令　start、branch、next、submit、status、run、export
+
+任务阶段（按声明列出）　design、plan、draft、review、revise
+
+其他状态　blocked、human
+
+下表从公开源码解析直接导入和顶层函数。条件导入也会列出，运行时动态依赖、外部命令和未公开文件不在表内。文件摘要可用来识别实现变化。
+
+| 模块 | 项目内导入 | 顶层函数 | 文件摘要 |
+| --- | --- | --- | --- |
+| [core.design](src/core/design.py) | core.modules | fields, records, validate_plan, ids, validate_steps, checkpoints, segments, validate_replay | `c308db5c8a` |
+| [core.modules](src/core/modules.py) | — | require, read, verified, load_rules, prepare | `e9e6cf9faa` |
+| [core.workflow](src/core/workflow.py) | core.design, core.modules | digest, packet, validate, append, event, restore, record, main, cli | `5f0dc93218` |
+| [self-study.guide](src/self-study/guide.py) | self-study.study | sections, heading, body | `29859d6e0a` |
+| [self-study.run](src/self-study/run.py) | core.workflow | — | `6999cf01f2` |
+| [self-study.study](src/self-study/study.py) | — | require, prose, field, block, heading, origin, render, check, revise, read, main | `84958d00a1` |
+| [templates.feedback_manager](src/templates/feedback_manager.py) | — | load, active, norm, save, main | `c2fd83ca62` |
+| [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | teacher_rules | `8fe688d87f` |
+| [templates.teaching_entry](src/templates/teaching_entry.py) | templates.feedback_manager | apply_order, private_context, main | `d207e01be8` |
+
+## 设计说明（人工维护）
+
 学习者想独立完成的任务决定内容范围。例如，同样给出两班准确率，目标可以是算出总准确率，也可以是解释分组趋势为何与总体趋势相反。第二个目标还要处理样本权重变化。只确认材料被引用过，无法判断两个目标是否都被覆盖。
 
 ## 单节生产
