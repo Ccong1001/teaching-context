@@ -1,0 +1,16 @@
+{
+  "skills/teaching-design/SKILL.md": "bcbbb5136006a865ed31610c7c9870044660790ad85e602bc86406010f7c7db4",
+  "skills/teacher-script/SKILL.md": "8dec573229553a2db418ebbbdea05daf4b3235873ae38a28c26609b94692b109",
+  "skills/teaching-design/references/general.md": "145b62616c95d6632a9008352d9aa6cda7035eb12d61ede1776f786a5d6c6fbc",
+  "skills/teaching-design/references/multi-source.md": "b853ea2a6cfa132307071a38db745af8c0b74f941658f5fe941a1d4dd58d8521",
+  "skills/teaching-design/references/data-science.md": "f5a9fd54c6f55bffb7cf3f2afabc5133ae3dd6136823ab16670d98450a3fe5b5",
+  "skills/teaching-design/references/data-science-foundations.md": "5db54b2ab4bc807e59dbdb154f76bc77419ebd2e955dd35f220bc57c8320d481",
+  "templates/data-science/general/teacher-scripts.md": "0d1ea683ecbf815144f415e4679db41f152974d4f90849bc1a6bf240a309a943",
+  "templates/data-science/general/learner-and-time.md": "f39646e0e6c8b71d74ee2f7e82c777c527a4835ebda1621e65c23d2be726070a",
+  "templates/data-science/general/code-walkthroughs.md": "68075ed44bf9ed8d0b6e81eb46472c2112ee5f897f6d1a4a4dbde37f93261b1e",
+  "templates/data-science/general/bilingual-terminology.md": "71cde31f82ad4d1334b82704894cda2946864e4e446711f6aa956d50725407b5",
+  "templates/data-science/general/open-book-resources.md": "087ce26d0f3adad786dc790d083c9d8dfd1e9a2a895453f371da489d104a9b6c",
+  "templates/data-science/general/coverage-check.md": "0099acbb769aaf99cf80f282666f6b2f42cb41f586bba0b324687ce920fc1068",
+  "templates/data-science/general/delivery-versioning.md": "fba7d6403a6ad26aa344fc45ed36161cd8854dc0a7e07b565525ebc399342289",
+  "templates/data-science/course-adaptation/README.md": "c535d46316066bdb2d2221a28e37a02409df627d5802921ed3afb9193115dce8"
+}
