@@ -1,8 +1,8 @@
 # Teaching Agent · 从一堆资料到一条能走完的学习路线
 
-**本次变化**　同步共用设计原文与两端教学要求，补充并列关系和操作依赖的具体检查方法。
+**本次变化**　新增可独立阅读的项目摘要、可复制的完整网址和四份设计原文分篇。保留原有长文地址。
 
-**第 5 版 · 分开复核概念关系与连续操作**　源码与规范摘要 `4658366172abc75f`
+**第 6 版 · 短版入口与分篇直链**　源码与规范摘要 `4658366172abc75f`
 
 课程样例复现了 6 个单元、2 条路线和 5 项独立任务。单节探针记录了 14 个观察点，包含已知缺陷。
 
@@ -10,7 +10,7 @@
 
 Teaching Agent 用同一套知识依据支持两种交付。学生拿到能脱离聊天阅读的教材，教师拿到能据此观察、追问和纠错的讲稿。课程计划决定学什么、在哪学、怎样检验。单元流程保存每次写作和预审的依据。后续追问、课后作答和改稿分别记录，避免把“读过”当作“会了”。
 
-**给聊天工具**　复制 [CONTEXT.md 的固定链接](https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/CONTEXT.md)。单个文件包含各模块流程、贯穿案例、设计决策、验证范围与演进记录。若工具不能继续打开链接，可另给它[核心设计原文合订本](https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN.md)。
+**给聊天工具**　先发[项目短版](https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/AGENT.md)。若工具只接受用户消息中的网址，请打开[可复制的完整链接清单](https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/LINKS.txt)，把所需段落连同网址贴进对话。支持长文的工具可读[完整上下文](CONTEXT.md)和[设计合订本](DESIGN.md)。
 
 **本版示例层级**　《大模型基础》是一章。章内有四个模块、六讲。第一讲《大模型理论基础》串起 token 表示、上下文和训练目标，Attention 是其中一个知识点。第二讲才要求手写 Multi-Head Attention。五项独立任务一路延伸到生成式问答实验。
 

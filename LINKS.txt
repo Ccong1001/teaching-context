@@ -1,0 +1,59 @@
+Teaching 第 6 版。请先读项目摘要，再按问题读取下方直链。若某页截断，请报告最后读到的小节，不要推测后文。请区分已实现、已验证与未来计划。
+
+项目摘要  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/AGENT.md
+
+一、研发与评测
+
+设计取舍  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DECISIONS.md
+
+研发进展  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/PROGRESS.md
+
+评测  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/EVALUATION.md
+
+Core 技术路线  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/CORE.md
+
+Product 产品路线  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/PRODUCT.md
+
+任务状态  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/BACKLOG.md
+
+评测研究  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/RESEARCH.md
+
+版本演进  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/EVOLUTION.md
+
+总路线  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/ROADMAP.md
+
+二、设计原文。四份依次覆盖八篇正文，请检查每份末尾的结束标记。
+
+1/4 架构与共用决策  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN-1.md
+
+2/4 底稿与多来源合读  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN-2.md
+
+3/4 技术推导与自学目录  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN-3.md
+
+4/4 笔记修订与评测  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN-4.md
+
+三、工作流程
+
+愿景  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/VISION.md
+
+架构  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/ARCHITECTURE.md
+
+目录地图  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DIRECTORY.md
+
+课程规划  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/COURSE.md
+
+单元生产  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/PRODUCTION.md
+
+学生端  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/STUDENT.md
+
+教师端  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/TEACHER.md
+
+六讲示例  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/EXAMPLE.md
+
+四、长文备查，抓取受限时优先使用上方短文。
+
+完整上下文  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/CONTEXT.md
+
+设计合订本  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/DESIGN.md
+
+【LINKS 结束】
