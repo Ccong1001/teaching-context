@@ -38,7 +38,7 @@ def load_rules(code,multi):
         del rules['merge']
     rules['core/design.md']=verified('core/design.md')
     shared=json.loads(verified('core/constraints.json'))
-    expected={'foundation','dependencies','learner','source-analysis','source-teaching','source-recheck','code-input','code-trace'}
+    expected={'foundation','dependencies','learner','source-analysis','source-teaching','source-recheck','code-input','code-trace','language','assessment'}
     require(set(shared)==expected and all(isinstance(v,str) and v.strip() for v in shared.values()),'共用规范缺失')
     for key,body in shared.items():
         if (key.startswith('source-') and not multi) or (key.startswith('code-') and not code):

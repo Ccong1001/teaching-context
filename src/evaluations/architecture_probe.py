@@ -33,24 +33,24 @@ def probe(work, legacy=False):
             raise RuntimeError("Boundary changed, inspect " + label)
         print(label)
 
-    goal = "解释平均速率，并说明什么条件下可以直接平均两段速率"
-    fact = "总时间为正时，平均速率等于总路程除以总时间。"
-    condition = "两段用时相同时，可以直接平均两段速率。"
+    goal = "解释因果注意力，并说明右侧填充时如何选择有效标签"
+    fact = "因果注意力中当前位置仅能访问自身与之前的位置。"
+    condition = "计算损失时应排除填充标签。"
     (work / "source.md").write_text(fact + condition, encoding="utf-8")
     options = ("--goal", goal, "--raw", "source.md")
     start = invoke(STUDENT, "start", "student", *options)
     other = invoke(TEACHER, "start", "teacher", *options)
     expect("01 identical plan packets for matching inputs", start == other)
     # Deliberately omit the second goal and clause from the analysis.
-    plan = dict(goal="计算平均速率", reported="未提供", observed="未作答", unknown="基础",
-                dependencies="路程、用时和比值", adaptation="先声明单位", visual="文字可读",
-                check="改变总时间", sources={"S1": "定义"}, claims=[
-                    dict(id="rate", statement=fact, condition="正用时", decision="定义",
+    plan = dict(goal="确定可见位置", reported="未提供", observed="未作答", unknown="基础",
+                dependencies="查询与键的位置", adaptation="指定从零编号", visual="文字可读",
+                check="增加一个填充位置", sources={"S1": "定义"}, claims=[
+                    dict(id="causal", statement=fact, condition="从左向右", decision="定义",
                          use="teach", refs=[dict(source="S1", quote=fact)])])
     submit(STUDENT, "student", dict(plan, example={}), reject="缺少具体内容 input")
     print("02 concept plan requires example fields")
-    plan["example"] = dict(input="6 km, 2 h", conventions="km/h",
-                           expected="3 km/h", contrast="比值取反时单位不同")
+    plan["example"] = dict(input="第 2 行", conventions="从零编号",
+                           expected="键位置 0 至 2", contrast="双向注意力可见后续位置")
     s = submit(STUDENT, "student", plan)
     t = submit(TEACHER, "teacher", plan)
     expect("03 missing requested condition still reaches design",
@@ -73,24 +73,24 @@ def probe(work, legacy=False):
     coded = invoke(TEACHER, "start", "fresh", *options, "--include", "code")
     expect("07 fresh start with identical override loads technical rules",
            "core/technical.md" in coded["rules"])
-    override = ("branch", "new-goal", "--from-session", "student", "--goal", "仅需比较两段路程")
+    override = ("branch", "new-goal", "--from-session", "student", "--goal", "仅需比较掩码")
     if legacy:
         changed = invoke(STUDENT, *override)
         expect("07b goal override in branch is ignored", changed["request"] == goal)
     else:
         invoke(STUDENT, *override, reject="--goal")
         expect("07b branch rejects changed goal", not (work / "new-goal").exists())
-    a = dict(id="a", after=[], claims=["rate"], input="路程与用时", transition="按时间求比值",
-             result="速率", check="单位", anchor="速率定义", premise="除法",
-             derivation="单位时间的路程", representation="比值", rebuild="代入总量")
+    a = dict(id="a", after=[], claims=["causal"], input="查询行号", transition="排除后续位置",
+             result="因果注意力", check="下标", anchor="可见范围", premise="位置编号",
+             derivation="键位置不超过行号", representation="矩阵", rebuild="逐行枚举")
     b = dict(a, id="b", anchor="代入结果")
     submit(STUDENT, "student", dict(steps=[a, b]), reject="孤立步骤")
     print("08 two independent endpoints rejected as a single unit")
     b["after"] = ["a"]
     submit(STUDENT, "student", dict(steps=[a, b]))
-    submit(STUDENT, "student", "# 速率\n代入结果见后。速率定义。", reject="定位次序")
+    submit(STUDENT, "student", "# 因果注意力\n代入结果见后。可见范围。", reject="定位次序")
     print("09 reversing checkpoint order is rejected")
-    text = "# 速率\n\n速率定义。" + fact + "\n\n代入结果为 3 km/h。参见[前置](absent.md)。"
+    text = "# 因果注意力\n\n可见范围。" + fact + "\n\n代入结果为 键位置 0 至 2。参见[前置](absent.md)。"
     packet = submit(STUDENT, "student", text)
     expect("10 reviewer gets goal and checkpoints without plan or design",
            packet["phase"] == "review" and packet["request"] == goal

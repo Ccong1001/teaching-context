@@ -1,8 +1,42 @@
 """Source and step integrity for single-unit production. No semantic scoring."""
+import re
 from .modules import require
 
-PLAN_SPEC = """
-另给 claims 数组，每项 id、statement、condition、decision（依据与取舍）、use（teach、defer、unresolved）、refs。refs 是非空数组，每项 source 为材料代号，quote 为对应连续原文。所有材料都要有去向，转载或冲突放在同一判断中核对。给 example 对象，含 input、conventions、expected、contrast，写清同一例子的起点、符号、结果和检错对照。分支沿用。"""
+CONCEPT_SPEC = """只输出 JSON。sections 数组按读者使用顺序给出各知识关系，每项有唯一 id、after 前提段 id 数组（并列时可为空）、claims 教授的主张 id 数组、anchor 正文唯一定位、relation 一般关系、boundary 适用条件与例外、check 可检验的判断。允许并列结论，技术推导在对应关系内部展开。"""
+CONCEPT_END = {
+    'student':'每项另有 premise 先修、derivation 推导与论证、representation 表达依据、rebuild 独立还原方法。以知识关系组织正文。',
+    'teacher':'每项另有 visible 课堂可见依据、action 主讲安排、expectedAnswer 预期解释与依据、repair 误解及补救。区分口述和备查。'
+}
+
+def policy(structure,terms):
+    require(structure in ('concepts','steps'),'未知知识组织方式')
+    require(isinstance(terms,list) and all(isinstance(t,str) and t.strip()==t and t and t.isprintable()
+            for t in terms) and len(set(terms))==len(terms),'术语须为无重复的单行原词')
+    return dict(structure=structure,terms=terms)
+
+def contains(text,term):
+    return re.search(r'(?<![A-Za-z0-9_])'+re.escape(term)+r'(?![A-Za-z0-9_])',text) is not None
+
+def terms_in(text,terms):
+    for term in terms:
+        require(contains(text,term),'正文缺少约定术语 '+term)
+
+def review_terms(result,packet):
+    terms=packet.get('terms',[])
+    if not terms:
+        return
+    checks=result.get('terminology')
+    require(isinstance(checks,dict) and checks.keys()==set(terms),'术语复核缺项')
+    for term,row in checks.items():
+        fields(row,'quote finding state')
+        require(contains(row['quote'],term) and row['quote'] in packet['draft'].partition('\n')[2],
+                '术语未在正文对应位置核实 '+term)
+        require(row['state']=='pass' or (row['state']=='revise' and result.get('issues')),'术语缺陷须退回')
+
+
+CLAIM_SPEC = """
+另给 claims 数组，每项 id、statement、condition、decision（依据与取舍）、use（teach、defer、unresolved）、refs。refs 是非空数组，每项 source 为材料代号，quote 为对应连续原文。所有材料都要有去向，转载或冲突放在同一判断中核对。"""
+PLAN_SPEC = CLAIM_SPEC + """给 example 对象，含 input、conventions、expected、contrast，写清同一例子的起点、符号、结果和检错对照。分支沿用。"""
 STEP_SPEC = """只输出 JSON 对象，steps 是按教学顺序的非空数组。每项 id 为唯一字符串，after 为前序步骤 id 数组（起点用空数组），claims 为本步采用的 teach 主张 id 数组，anchor 是将出现在正文里的自然短语。每项另写非空字符串 input、transition、result、check，明确起点、转换依据、留下的结果和检错方式。最后一步须能沿 after 回溯到全部步骤。沿用共用例子的对象和约定。"""
 END_SPEC = {
     'teacher': '每步另写 visible（学生此刻可见的题目、原件定位或待展示的实际内容，无原件不可虚构页号）、action（谁做什么、看到什么停）、expectedAnswer（预期解释与依据）、repair（合理误答、最短纠正动作和纠正后应看到的值）。主讲与备查分开，口述须衔接上一项可见证据。不要把预期作答写成学生已答。',
@@ -26,8 +60,11 @@ def records(obj):
         seen.add(row['id'])
         yield row
 
-def validate_plan(plan,materials):
-    fields(plan.get('example'),'input conventions expected contrast')
+def validate_plan(plan,materials,structure='steps'):
+    if structure=='concepts':
+        fields(plan,'scope relations boundaries')
+    else:
+        fields(plan.get('example'),'input conventions expected contrast')
     covered=set()
     for item in records(plan.get('claims')):
         fields(item,'statement condition decision use')
@@ -48,14 +85,17 @@ def ids(row,key):
             and len(set(values))==len(values),'需不重复的编号数组 '+key)
     return set(values)
 
-def validate_steps(design,plan,mode):
+def validate_steps(design,plan,mode,structure='steps'):
     require(isinstance(design,dict),'缺少分端设计')
     teach={c['id'] for c in plan['claims'] if c['use']=='teach'}
     covered=set()
     ancestors={}
     anchors=set()
-    for step in records(design.get('steps')):
-        fields(step,'anchor input transition result check '+END_KEYS[mode])
+    concepts=structure=='concepts'
+    key='sections' if concepts else 'steps'
+    require(('steps' if concepts else 'sections') not in design,'请使用本讲指定的底稿结构')
+    for step in records(design.get(key)):
+        fields(step,'anchor check '+('relation boundary ' if concepts else 'input transition result ')+END_KEYS[mode])
         anchor=step['anchor']
         require(anchor.strip()==anchor and anchor not in anchors and '\n' not in anchor,'正文定位短语无效或重复')
         anchors.add(anchor)
@@ -66,10 +106,12 @@ def validate_steps(design,plan,mode):
         require(claims and claims<=teach,'不能依赖未决、延后或未知主张')
         covered.update(claims)
     require(covered==teach,'有必要判断未进入教学步骤')
+    if concepts:
+        return
     require(len(ancestors[step['id']])==len(ancestors)-1,'存在未进入最终目标的孤立步骤')
 
 def checkpoints(design):
-    return [{'id':s['id'],'anchor':s['anchor']} for s in design['steps']]
+    return [{'id':s['id'],'anchor':s['anchor']} for s in design.get('sections',design.get('steps'))]
 
 def segments(text,points):
     body=text.partition('\n')[2]
@@ -84,7 +126,8 @@ def segments(text,points):
 
 def validate_replay(result,packet):
     sections=segments(packet['draft'],packet['checkpoints'])
-    rows=result.get('steps')
+    review_terms(result,packet)
+    rows=result.get('sections' if packet.get('structure')=='concepts' else 'steps')
     require(isinstance(rows,dict) and rows.keys()==sections.keys(),'逐步复核缺项')
     for key,body in sections.items():
         row=rows[key]

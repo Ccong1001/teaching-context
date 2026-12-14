@@ -30,8 +30,10 @@ def run(work):
     def unit(name, scope="demo", **kw):
         return invoke("start", name, "--course", "plan", "--scope", scope, "--unit", name, **kw)
 
-    request = course("start", "--goal", "能从分段记录选择计算方法并说明条件",
-                     "--target", "核对时间权重", "--target", "辨别等时与等距",
+    targets = ["手写多头注意力", "核对现代解码器", "追踪偏好训练",
+               "区分架构与训练方法", "复核生成式问答实验"]
+    target_args = [part for title in targets for part in ("--target", title)]
+    request = course("start", "--goal", "大模型基础", *target_args,
                      "--raw", HERE / "course-source.md", "--raw", HERE / "course-goals.md")
     require(course("next") == request, "Cannot resume planning")
     source = HERE / "course-example.json"
@@ -51,17 +53,27 @@ def run(work):
     course("guide", "--out", "guide.md")
     require((work / "guide.md").read_bytes() == (HERE / "course-guide.md").read_bytes(),
             "Guide differs from the reviewed example")
-    unit("derive", scope="other", reject=True)
-    require(not (work / "derive").exists(), "Wrong scope created a unit")
-    expected = {"principles": (["S1"], []), "derive": (["S1", "S2"], ["R1"]),
-                "compare": (["S1", "S2"], ["R2"])}
-    require(status["units"] == list(expected), "Unexpected units")
-    for name, (materials, checks) in expected.items():
+    unit("transformer", scope="other", reject=True)
+    require(not (work / "transformer").exists(), "Wrong scope created a unit")
+    expected = ["foundations", "transformer", "modern", "alignment", "deepseek", "qa"]
+    require(status["units"] == expected, "Unexpected units")
+    require(plan["units"][0]["title"] == "大模型理论基础", "Unexpected introductory lecture")
+    routes = {r["id"]: r["units"] for r in plan["routes"]}
+    require(routes == {"learn": expected, "review": ["transformer", "qa", "modern", "alignment", "deepseek"]},
+            "Recheck the routes in EXAMPLE.md")
+    for i, unit_spec in enumerate(plan["units"]):
+        name = unit_spec["id"]
+        materials = ["S1"] if i == 0 else ["S1", "S2"]
+        checks = [] if i == 0 else [f"R{i}"]
         packet = unit(name)
         entry = packet["unit"]
         require(entry["course"] == status["course"] and entry["id"] == name, "Wrong version")
         require(sorted(packet["materials"]) == materials, "Wrong sources")
         require([c["id"] for c in entry["checks"]] == checks, "Wrong assessment")
+        require(entry["teaches"] == unit_spec["teaches"] and entry["uses"] == unit_spec["uses"],
+                "Wrong knowledge handoff")
+        if i:
+            require(entry["checks"][0]["goal"] == targets[i - 1], "Wrong task goal")
     print(json.dumps(dict(units=len(expected), routes=len(plan["routes"]), targets=len(plan["checks"]))))
 
 

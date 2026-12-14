@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 
-from .design import fields, ids, records
+from .design import fields, ids, records, policy
 from .modules import prepare, prepare_selected, read, require
 from .workflow import append, digest
 
@@ -16,6 +16,7 @@ knowledge 数组按前置顺序列出 id、title、condition、requires（前置
 units 数组每项含 id、title、purpose、depth、teaches（本处首次建立的知识 id 数组）、uses（复用的知识 id 数组）、include（可选，code 或 merge 的数组）。每项知识只首次建立一次。
 checks 数组每项含 id（对应输入目标 R 编号）、unit（在哪个单元验）、knowledge（用到的知识 id 数组）、task（可独立执行的任务）、support（允许的帮助）。逐项目标覆盖。
 routes 数组每项含 id、title、entry（起点条件）、known（已具备的知识 id 数组）、units（按实际学习顺序的单元 id 数组）。路径可交叉，每条路径要能走到全部检验。知识、路径和单元代号用小写英文、数字和短横线。
+一章用 units 表示各讲，可用 module 为各讲分组。单讲按目标选择 structure，解释关系用 concepts，连续推导和实现用 steps。terms 列出本讲正文必须准确沿用的原词数组。
 指导将展示标题、范围、路径、前提、深度、任务和允许的帮助。不得写入私人信息、内部评语、未核实的掌握状态或答案。"""
 
 
@@ -57,6 +58,9 @@ def validate(plan,request):
     uses={}
     for key,u in units.items():
         fields(u,'title purpose depth')
+        policy(u.get('structure','steps'),u.get('terms',[]))
+        if 'module' in u:
+            fields(u,'module')
         if 'include' in u:
             ordered(u,'include',{'code','merge'})
         uses[key]=set(ordered(u,'uses',knowledge))
@@ -101,8 +105,14 @@ def render(request,plan):
             lines.append('这条路线假定已具备的知识包括'+titles(route['known'])+'。')
         lines.append(' → '.join('['+units[k]['title']+'](#unit-'+k+')' for k in route['units']))
     lines.append('## 模块与独立任务')
+    group=None
     for u in units.values():
+        if u.get('module') and group!=u['module']:
+            group=u['module']
+            lines.append('## '+group)
         lines.extend(['<a id="unit-'+u['id']+'"></a>','### '+u['title'],u['purpose'],u['depth']])
+        if u.get('terms'):
+            lines.append('核心术语　'+'、'.join(u['terms']))
         if u['uses']:
             lines.append('本节沿用'+titles(u['uses'])+'。')
         if u['teaches']:
@@ -137,8 +147,14 @@ def load(folder,mode,scope,rules,*,require_plan=True):
     return request,plan
 
 
-def select(folder,mode,scope,uid,rules):
+def select(folder,mode,scope,uid,rules,preferences=None):
     request,plan=load(folder,mode,scope,rules)
+    require(('preferences' in request)==(preferences is not None),'请与课程计划使用相同的偏好设置')
+    personal={}
+    if preferences is not None:
+        from .improvement import snapshot
+        personal=snapshot(mode,preferences)
+        require(all(request[k]==v for k,v in personal.items()),'个人偏好版本变化，请重新规划')
     knowledge,units,owners=validate(plan,request)
     require(uid in units,'学习指导未列此单元')
     u=units[uid]
@@ -149,9 +165,13 @@ def select(folder,mode,scope,uid,rules):
     checks=[dict(c,goal=request['targets'][c['id']]) for c in plan['checks'] if c['unit']==uid]
     goal='\n'.join([u['title'],u['purpose'],u['depth']]+[c['goal'] for c in checks])
     data=prepare_selected(goal,docs,u.get('include',[]))
+    data.update(personal)
+    data.update(policy(u.get('structure','steps'),u.get('terms',[])))
     data['unit']=dict(course=digest([request,plan]),id=uid,overview=request['goal'],
                       scopeNote=plan['scopeNote'],teaches=u['teaches'],uses=u['uses'],
                       origin={k:owners[k] for k in keys},knowledge=entries,checks=checks)
+    if 'module' in u:
+        data['unit']['module']=u['module']
     return data
 
 
@@ -194,6 +214,7 @@ def cli(mode,rules,argv):
         cmd.add_argument('folder',type=Path)
         cmd.add_argument('--scope',required=True)
         if name=='start':
+            cmd.add_argument('--preferences',help='本端已获准的个人偏好代号')
             cmd.add_argument('--goal',required=True)
             cmd.add_argument('--target',required=True,action='append')
             for opt in ('raw','excerpt','cell'):
@@ -212,6 +233,9 @@ def cli(mode,rules,argv):
         req=dict(version=1,mode=mode,scope=digest(a.scope),goal=a.goal,sources=data['sources'],
                  targets={'R'+str(i):t for i,t in enumerate(targets,1)},documents=rules(),
                  rules=planning_rules(data),instruction=SPEC)
+        if a.preferences is not None:
+            from .improvement import snapshot
+            req.update(snapshot(mode,a.preferences))
         a.folder.mkdir(mode=0o700)
         append(a.folder,'course.json',dict(request=req,digest=digest(req)))
     saved=(a.folder/'outline.json').exists()
@@ -232,4 +256,8 @@ def cli(mode,rules,argv):
         output={'phase':'outline'}
         if a.action!='status':
             output['request']=req
+    if 'preferences' in req:
+        output['preference_keys']=[r['key'] for r in req['preferences']]
+        if 'request' in output:
+            output['preference_use']='仅在适用时调整教学表达，不改变目标、权限和验收。指导不展示内部偏好记录。'
     print(json.dumps(output,ensure_ascii=False,indent=2))
