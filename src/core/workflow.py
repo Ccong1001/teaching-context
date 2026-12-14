@@ -89,6 +89,9 @@ def packet(data,h):
     if data.get('protocol') in (2,3,4):
         p['instruction']+=' 按适用原文执行，能力简介仅作导航。材料与规范分开。以本次权限为限，不打开引用链接。'
         p['checks']=[k for k in rules if k.startswith('core/')]
+        if phase=='review' and data.get('audit_rules'):
+            p['checks']=list(rules)
+            p['instruction']+=' 原文引用须有实际内容，正文引用不可只含标点，判断须说明核查依据。共用教学决策和知识结构不可整项跳过。'
         if phase!='plan':
             p['documents']=data['documents']
             p['checks']+=list(data['documents'])
@@ -233,10 +236,27 @@ def validate(phase,r,data,p,*,replay=False):
                 require(isinstance(item,dict) and all(isinstance(item.get(f),str) and item[f].strip()
                         for f in ('rule','quote','reason','state')),'审核依据缺失 '+key)
                 require(item['rule'] in docs[key] and item['quote'] in p['draft'],'依据无法在原文或本版正文定位 '+key)
+                if data.get('audit_rules'):
+                    require(len(re.findall(r'[^\W_]',item['rule']))>=2
+                            and re.search(r'[^\W_]',item['quote'])
+                            and len(re.findall(r'[^\W_]',item['reason']))>=2,
+                            '规范、正文或理由只有占位内容 '+key)
+                    require(key not in (CORE,'core/design.md') or item['state']!='na',
+                            '共用教学和知识结构须实审 '+key)
                 require(item['state'] in ('pass','revise','na') and
                         (item['state']!='revise' or issues),'缺陷须退回 '+key)
                 require(item['reason'].strip('。 ') not in ('略','待核实','未核实','不适用','通过','待验证'),'需具体依据 '+key)
             require(any(i['state']!='na' for i in ev.values()),'不可全部跳过审核')
+            if data.get('audit_rules'):
+                for group in ('product_review','steps','sections','coverage','terminology','preference_checks'):
+                    if group not in r:
+                        continue
+                    require(isinstance(r[group],dict),'审核项应为对象 '+group)
+                    for row in r[group].values():
+                        require(isinstance(row,dict) and isinstance(row.get('finding'),str)
+                                and len(re.findall(r'[^\W_]',row['finding']))>=2
+                                and isinstance(row.get('quote'),str) and re.search(r'[^\W_]',row['quote']),
+                                '审核摘录或判断只有占位内容 '+group)
         require(isinstance(issues,list) and all(isinstance(i,str) and i.strip() for i in issues),'需列出审阅问题')
         require(r.get('verdict')==('revise' if issues else 'ready'),'审阅结论与问题列表不符')
 
@@ -350,8 +370,13 @@ def main(mode,profile,resolve=None,course_rules=None,*,product=None):
         design.validate_product(product, mode)
         data['product']=product
         data['protocol']=4
+        data['audit_rules']=True
         data['documents']=(resolve(data,args.layer or 'general',args.extra) if resolve else
                            {'self-study/learn/study-guide.md':contract})
+        if resolve:
+            data['teacher_options']=dict(layer=args.layer or 'general',extra=args.extra)
+        else:
+            data.pop('teacher_options',None)
         require(contract in data['documents'].values(),'缺少交付端原文')
         data['output']=contract.replace(core,'').strip()
         if args.action=='branch':

@@ -20,6 +20,34 @@ routes 数组每项含 id、title、entry（起点条件）、known（已具备�
 指导将展示标题、范围、路径、前提、深度、任务和允许的帮助。不得写入私人信息、内部评语、未核实的掌握状态或答案。"""
 
 
+OBJECTIVES = {
+    'systematic': ('系统学习', '按概念关系、必要先修和适用条件安排深度。按需连接原理、实现和实验，检查能否重建推理。'),
+    'exam': ('考试复习', '按当期考纲、授课材料和评分要求核实范围，将考点、题型和作答依据关联到章节。'
+             '往年题只证明历史情况。没有依据时保留未知，不猜必考题、分值或允许带入的资料。'),
+    'interview': ('面试准备', '按目标岗位与实际任务组织核心原理、取舍、边界及可能的追问。'
+                  '面经只提供线索。手写、项目讨论或模拟问答按需提供，不编造项目经历，不把传闻当固定题库。'),
+    'custom': ('自定目标', '按具体任务与使用条件确定交付、重点、依赖与可观察表现，缺少依据之处明确标出。'),
+}
+
+
+def objective_rules(context):
+    return (OBJECTIVES[context['kind']][1] +
+            ' 区分学习终点、当前阶段与本轮活动。先核对所有材料，再按主张区分事实依据、范围依据和讲法。'
+            '目标改变时重核重点、顺序、深度和交付，保留必要前提和主要解释位置，不能直接沿用掌握结论。'
+            '可直接进入所选目标。独立任务供自愿检验，只读或整理可以结束。')
+
+
+def instruction(context, linked=None):
+    spec=SPEC
+    if linked:
+        spec+='\n仅 linkedContent 中的正文可支撑知识主张。引用单个原文选段内至少六个连续字符，目录、定位标题和索引只用于定位。'
+    if context is None:
+        return spec
+    return (spec + '\n' + objective_rules(context) +
+            ' 提交 objective 对象，原样保留 kind 与 stage，另写面向读者的 priority（取舍和理由）、'
+            'limits（未核实范围和影响）、deliverable（要形成的成果）。按此调整 sourceUse、单元深度、路线与检验。')
+
+
 def index(items):
     result={}
     for row in records(items):
@@ -36,6 +64,10 @@ def ordered(row,key,valid):
 def validate(plan,request):
     require(isinstance(plan,dict),'学习指导须为 JSON 对象')
     fields(plan,'title scopeNote')
+    if 'objective' in request:
+        chosen=plan.get('objective')
+        fields(chosen,'kind stage priority limits deliverable')
+        require(all(chosen[k]==v for k,v in request['objective'].items()),'学习目标或阶段与本次请求不符')
     sources=request['sources']
     use=plan.get('sourceUse')
     require(isinstance(use,dict) and use.keys()==sources.keys(),'资料用途不完整')
@@ -91,19 +123,41 @@ def validate(plan,request):
             visited.add(uid)
         require(all(c['unit'] in r['units'] for c in checks.values()),'路径遗漏检验 '+key)
     require(visited==set(units),'存在不可达单元')
+    if 'linkedContent' in request:
+        from .intake import verify_plan
+        allowed=set(request['linkedContent'])
+        bound={Path(d['name']).stem:dict(role='content' if d['name'] in allowed else 'index')
+               for d in sources.values()}
+        verify_plan({'sources':bound},request,plan)
     return knowledge,units,owners
 
 
-def render(request,plan):
+def render(request,plan,pages=None):
     knowledge,units,_=validate(plan,request)
+    if pages is not None:
+        require(request['mode']=='student' and isinstance(pages,dict) and pages.keys()==units.keys(),
+                '阅读入口须按学生计划逐讲给出路径')
+        require(all(isinstance(v,str) and re.fullmatch(r'(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md',v)
+                    and v.lower()!='readme.md' for v in pages.values()),'需要本地相对 Markdown 路径')
+        require(len({v.casefold() for v in pages.values()})==len(units),'阅读路径冲突')
     def titles(keys):
         return '、'.join(knowledge[k]['title'] for k in keys)
-    lines=['# '+plan['title'],plan['scopeNote'],'## 学习路线']
+    lines=['# '+plan['title'],plan['scopeNote']]
+    if 'objective' in request:
+        obj=plan['objective']
+        lines.extend(['## '+OBJECTIVES[obj['kind']][0]+' · '+obj['stage'],
+                      obj['priority'],obj['limits'],obj['deliverable'],
+                      '独立任务可按需选做，阅读和整理可单独完成。'])
+    if pages is None:
+        lines.append('## 学习路线')
     for route in plan['routes']:
-        lines.extend(['### '+route['title'],route['entry']])
+        lines.extend([('### ' if pages is None else '## ')+route['title'],route['entry']])
         if route['known']:
             lines.append('这条路线假定已具备的知识包括'+titles(route['known'])+'。')
-        lines.append(' → '.join('['+units[k]['title']+'](#unit-'+k+')' for k in route['units']))
+        lines.append(' → '.join('['+units[k]['title']+']('+(pages[k] if pages else '#unit-'+k)+')' for k in route['units']))
+    if pages is not None:
+        lines.extend(['## 学习目标',*('- '+v for v in request['targets'].values())])
+        return '\n\n'.join(lines)+'\n'
     lines.append('## 模块与独立任务')
     group=None
     for u in units.values():
@@ -128,6 +182,13 @@ def planning_rules(data):
     return {k:v for k,v in data['rules'].items() if k not in ('design','core/design.md','review')}
 
 
+def course_rules_for(request):
+    goal=request['goal']
+    if 'include' in request:
+        goal='\n'.join([goal,*request['targets'].values()])
+    return planning_rules(prepare_selected(goal,request['sources'],request.get('include',[])))
+
+
 def load(folder,mode,scope,rules,*,require_plan=True):
     bundle=json.loads(read(folder/'course.json'))
     request=bundle['request']
@@ -135,8 +196,7 @@ def load(folder,mode,scope,rules,*,require_plan=True):
     require(request['mode']==mode and request['scope']==digest(scope),'交付端或授权范围不一致')
     if rules is not None:
         require(request['documents']==rules(),'上游规范已变化，请重新 course start')
-        active=prepare_selected(request['goal'],request['sources'],[])
-        require(request['rules']==planning_rules(active) and request['instruction']==SPEC,
+        require(request['rules']==course_rules_for(request) and request['instruction']==instruction(request.get('objective'),request.get('linkedContent')),
                 '课程共用规则已变化，请重新 course start')
     plan=None
     if require_plan:
@@ -172,6 +232,9 @@ def select(folder,mode,scope,uid,rules,preferences=None):
                       origin={k:owners[k] for k in keys},knowledge=entries,checks=checks)
     if 'module' in u:
         data['unit']['module']=u['module']
+    if 'objective' in request:
+        data['unit']['objective']={k:plan['objective'][k] for k in
+                                   ('kind','stage','priority','limits','deliverable')}
     return data
 
 
@@ -179,6 +242,12 @@ def attach(packet,unit):
     # The reviewer receives the assigned task and evidence, not the author's conclusions.
     packet['unit']=unit if packet['phase']!='review' else {
         k:unit[k] for k in ('course','id','overview','teaches','uses','checks')}
+    if 'objective' in unit:
+        obj=unit['objective']
+        packet['instruction']+=' '+objective_rules(obj)
+        if packet['phase']=='review':
+            packet['unit']['objective']={k:obj[k] for k in ('kind','stage')}
+            packet['instruction']+=' 在 adaptation 中独立核对本讲的深度、选择与任务是否符合目标，避免无依据的承诺。'
     packet['instruction']+=' 依学习指导区分本篇首次解释与已建立的前提，保留各项独立任务及其允许的帮助。'
     if packet['phase']=='plan':
         packet['instruction']+=' goal 原样保留 request。每项必需知识沿用原 id，列为 teach 并保留其原文依据。复用项可只交代本次用法。'
@@ -216,6 +285,11 @@ def cli(mode,rules,argv):
         if name=='start':
             cmd.add_argument('--preferences',help='本端已获准的个人偏好代号')
             cmd.add_argument('--goal',required=True)
+            cmd.add_argument('--objective',choices=OBJECTIVES,help='学习用途，与本次具体目标及阶段分开')
+            cmd.add_argument('--stage',help='当前阶段，例如初学或复习。使用不含身份信息的短语')
+            cmd.add_argument('--include',choices=('code','merge'),action='append',default=[],
+                             help='显式补充课程规划专项。各单元按实际需要声明 include')
+            cmd.add_argument('--linked-content',action='append',help='原指导接入程序核实过的正文文件名')
             cmd.add_argument('--target',required=True,action='append')
             for opt in ('raw','excerpt','cell'):
                 cmd.add_argument('--'+opt,action='append',default=[])
@@ -223,16 +297,30 @@ def cli(mode,rules,argv):
             cmd.add_argument('--reply',type=Path,required=True)
         elif name=='guide':
             cmd.add_argument('--out',type=Path,required=True)
+            if mode=='student':
+                cmd.add_argument('--pages',type=Path,help='已组装的单元代号到章节 Markdown 相对路径映射')
     a=parser.parse_args(argv)
     os.umask(0o077)
     require(a.scope and a.scope.strip()==a.scope,'请核对范围代号')
     if a.action=='start':
         targets=[t.strip() for t in a.target]
-        require(all(targets) and len(set(targets))==len(targets),'目标为空或重复')
-        data=prepare(a.goal,a.raw,a.excerpt,a.cell,[])
+        require(a.goal.strip() and all(targets) and len(set(targets))==len(targets),'目标为空或重复')
+        data=prepare('\n'.join([a.goal,*targets]),a.raw,a.excerpt,a.cell,a.include)
         req=dict(version=1,mode=mode,scope=digest(a.scope),goal=a.goal,sources=data['sources'],
-                 targets={'R'+str(i):t for i,t in enumerate(targets,1)},documents=rules(),
+                 targets={'R'+str(i):t for i,t in enumerate(targets,1)},documents=rules(),include=a.include,
                  rules=planning_rules(data),instruction=SPEC)
+        if a.objective or a.stage is not None:
+            stage='阶段未指定' if a.stage is None else a.stage.strip()
+            require(stage and len(stage.splitlines())==1,'学习阶段须为单行非空文字')
+            req['objective']=dict(kind=a.objective or 'custom',stage=stage)
+            req['instruction']=instruction(req['objective'])
+        if a.linked_content:
+            names=[d['name'] for d in req['sources'].values()]
+            require('links.md' in names and len(set(names))==len(names)
+                    and all(re.fullmatch(r'S[0-9]+\.md',name) and name in names for name in a.linked_content),
+                    '绑定的原文目录或正文清单不符')
+            req['linkedContent']=sorted(set(a.linked_content))
+            req['instruction']=instruction(req.get('objective'),req['linkedContent'])
         if a.preferences is not None:
             from .improvement import snapshot
             req.update(snapshot(mode,a.preferences))
@@ -249,8 +337,17 @@ def cli(mode,rules,argv):
         append(a.folder,'outline.json',dict(plan=plan,digest=digest([req,plan])))
     if a.action=='guide':
         require(plan,'尚未提交学习指导')
+        pages=json.loads(read(a.pages)) if getattr(a,'pages',None) else None
+        if getattr(a,'pages',None):
+            require(isinstance(pages,dict),'阅读路径清单须为对象')
+        text=render(req,plan,pages)
+        if pages:
+            root=a.out.parent.resolve()
+            for name in pages.values():
+                target=root/name
+                require(target.resolve()==target and target.is_file(),'章节尚未就绪或路径异常 '+name)
         with a.out.open('x',encoding='utf-8') as f:
-            f.write(render(req,plan))
+            f.write(text)
         return
     if plan:
         output=dict(phase='planned',course=digest([req,plan]),units=[u['id'] for u in plan['units']])

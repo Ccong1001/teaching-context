@@ -68,7 +68,11 @@ def prepare(goal,raw,excerpts,cells,options):
 
 def prepare_selected(goal,docs,options):
     corpus=goal+'\n'+'\n'.join(d['text'] for d in docs.values())
-    code='code' in options or any(d['kind']=='notebook-code' or d['name'].endswith('.py') for d in docs.values()) or bool(re.search(r'代码|编程|手写实现|\b(def |forward|python|torch\.)',corpus,re.I))
+    # Explicit selection wins. Suppress only local negations, never a whole document.
+    corpus=re.sub(r'(?:无需|不要|不必|不需要|不)(?:写|讲|涉及|使用|用|包含|要求|考|看|展示)?\s*(?:代码|编程|手写实现|python|javascript)', '',corpus,flags=re.I)
+    code=('code' in options or
+          any(d['kind']=='notebook-code' or d['name'].lower().endswith('.py') for d in docs.values()) or
+          bool(re.search(r'代码|编程|手写实现|(?<![a-z0-9_])(?:def\s+|forward(?![a-z0-9_])|(?:python[23]?|javascript|typescript)(?![a-z0-9_])|torch\.)|(?:```|~~~)\s*(?:py|js|ts|cpp|java|sql|rust)\b',corpus,re.I)))
     multi=len(docs)>1 or 'merge' in options
     return dict(goal=goal,sources=docs,rules=load_rules(code,multi),code=code,multi=multi)
 

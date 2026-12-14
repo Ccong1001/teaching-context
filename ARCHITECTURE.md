@@ -1,12 +1,22 @@
 # 系统总图 · 谁负责什么，数据去了哪里
 
-**第 12 版 · 单讲交付与验收边界速览**　源码与规范摘要 `1e2e3c7e507004a0`
+**第 18 版 · 原始来源与工作区验收范围**　源码与规范摘要 `3abfaaa104c6325e`
 
 课程样例复现了 6 个单元、2 条路线和 5 项独立任务。单节探针记录了 17 个观察点，包含已知缺陷。
 
+任务入口负责选择适用规范，执行阶段接收完整原文，独立预审核对原文与本版成稿。教师课程规划同时接收学情诊断、画像使用、课程分析和排课方法。私有档案仍受独立权限控制。
+
+目标架构为一次安装、一个个人中心、多个独立工作区和一套共享引擎。个人中心管理项目与明确授权的跨课偏好，运行时按会话绑定具体工作区及版本。此处描述设计边界。
+
+规划将共用运行入口与工作区构建分工处理。前者加载任务依赖和获准状态，后者按端选择文件，隔离程序与用户数据。两端继续共用教学规则。
+
+两端分别处理交互。一次协作中区分用户的要求、系统的实际处理、本人明确表达的体验与产品意见。按各自授权处理，不从修订结果推定偏好。
+
+收到学习指导时，先核实链接目标、可读正文与使用边界。课程层保存依据与适用条件，各讲按目标取得必要选段。两端分别核对收到的内容。已有成品单独用于回放。
+
 ## 知识底稿与使用界面
 
-Markdown 目录保存学习指导、各讲正文和资源关系。Core 规划共用 HTML 渲染与定位。学生端安排阅读和按需带学，教师端维护课堂稿、展示、口述与独练。两端共享核实过的知识，各自维护表达与权限。
+Markdown 目录保存学习指导、各讲正文和资源关系。Core 已在本地验证共用 HTML 渲染与定位。学生端安排阅读和按需带学，教师端维护课堂稿、展示、口述与独练。两端共享核实过的知识，各自维护表达与权限。
 
 ## 动态决策的输入边界
 
@@ -97,14 +107,14 @@ Markdown 目录保存学习指导、各讲正文和资源关系。Core 规划共
 
 | 模块 | 项目内导入 | 顶层函数 | 文件摘要 |
 | --- | --- | --- | --- |
-| [core.course](src/core/course.py) | core.design, core.modules, core.workflow | index, ordered, validate, render, planning_rules, load, select, attach, validate_coverage, cli | `366f7e044c` |
+| [core.course](src/core/course.py) | core.design, core.modules, core.workflow | objective_rules, instruction, index, ordered, validate, render, planning_rules, course_rules_for, load, select, attach, validate_coverage, cli | `dd80cb9a65` |
 | [core.design](src/core/design.py) | core.modules | policy, contains, terms_in, review_terms, fields, records, validate_plan, ids, validate_steps, checkpoints, segments, validate_replay, validate_product, validate_product_review | `f06e5510f1` |
-| [core.modules](src/core/modules.py) | — | require, read, verified, load_rules, prepare, prepare_selected | `4d143a00ba` |
-| [core.workflow](src/core/workflow.py) | core.course, core.design, core.modules | digest, quality_fields, apply_product, packet, visible_markdown, validate, append, actor_key, event, restore, record, validate_options, main, cli | `70eed7e2d9` |
+| [core.modules](src/core/modules.py) | — | require, read, verified, load_rules, prepare, prepare_selected | `9f672a5da9` |
+| [core.workflow](src/core/workflow.py) | core.course, core.design, core.modules | digest, quality_fields, apply_product, packet, visible_markdown, validate, append, actor_key, event, restore, record, validate_options, main, cli | `d89e3220eb` |
 | [self-study.guide](src/self-study/guide.py) | self-study.study | sections, heading, body | `29859d6e0a` |
 | [self-study.run](src/self-study/run.py) | core.modules, core.workflow | course_rules | `e187d956aa` |
 | [self-study.study](src/self-study/study.py) | — | require, prose, field, block, heading, origin, render, check, revise, read, main | `84958d00a1` |
 | [templates.feedback_manager](src/templates/feedback_manager.py) | — | load, active, norm, save, main | `c2fd83ca62` |
-| [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | _classroom_text, check_classroom, teacher_rules, load_documents, course_rules | `11ac80a6a5` |
-| [templates.teaching_entry](src/templates/teaching_entry.py) | templates.feedback_manager | apply_order, private_context, main | `d207e01be8` |
+| [templates.run_lesson](src/templates/run_lesson.py) | core.modules, core.workflow, templates.feedback_manager, templates.teaching_entry | _classroom_text, check_classroom, teacher_rules, load_documents, preparation_gate, course_rules | `a90cd3ee9e` |
+| [templates.teaching_entry](src/templates/teaching_entry.py) | templates.feedback_manager | apply_order, private_context, main | `f297302062` |
 

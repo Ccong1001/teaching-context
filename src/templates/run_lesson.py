@@ -97,19 +97,30 @@ def check_classroom(note, slides, spoken, cues, *, private='', embargoes=(), han
 
 def teacher_rules(data,layer,extra):
     keys=['学情','教学','讲稿']
+    bundle='成套' in extra
     if data['code']:
         keys.append('代码')
     if data['multi']:
         keys.append('合读')
-    for k in extra:
+    for k in (list(extra)+(['同步','作答'] if bundle or '同步' in extra else [])):
+        if k == '成套':
+            continue
         require(k in ('适配','双语','查阅','作答','同步'),'未知教师专项 '+k)
         if k not in keys:
             keys.append(k)
     layers=LAYERS[:LAYERS.index(layer)+1]
     paths=[SKILLS/n/'SKILL.md' for n in ('teaching-design','teacher-script')]
+    if '同步' in keys:
+        paths.append(SKILLS/'delivery-review/SKILL.md')
     paths.extend(RULES[k] for k in keys)
     paths.extend(SKILLS/'teaching-design/references'/(n+'.md') for n in layers[1:])
     docs=load_documents(paths)
+    if bundle:
+        docs.update(preparation_gate())
+        docs['templates/run_lesson.py#chain']=(
+            '按委托选课型、允许资源和可用课时。学习指导形成 Note 或步骤稿后先确认足以支撑讲授，'
+            '运行 chain confirm 再提炼 Slides 和讲稿。两次 chain 均传 --session 本次运行目录，已绑定时沿用 --scope。成套交验用 chain check 实查课件、逐页备注与讲稿、'
+            '适用独练和答案。单篇预审和导出不代表成套通过。')
     for row in active(keys,layers):
         key='feedback/'+row['id']
         require(key not in docs,'重复的生效反馈')
@@ -128,14 +139,21 @@ def load_documents(paths):
         docs[name]=body
     return docs
 
-def course_rules():
-    docs=load_documents([SKILLS/n/'SKILL.md' for n in ('course-analysis','lesson-planning')]+
-                        [RULES['学情'],RULES['作答'],HERE/'writing-and-layout.md',HERE/'teaching-sop.md'])
+def preparation_gate():
     # Only the authorized preparation stage belongs in the planning packet.
-    src=docs.pop('templates/teaching-sop.md')
+    src=load_documents([HERE/'teaching-sop.md'])['templates/teaching-sop.md']
     require(src.count('## Gate 3')==src.count('## Gate 4')==1,'需复核备课流程分界')
-    docs['templates/teaching-sop.md#gate-3']=src[src.index('## Gate 3'):src.index('## Gate 4')].strip()
-    return docs
+    return {'templates/teaching-sop.md#gate-3':src[src.index('## Gate 3'):src.index('## Gate 4')].strip()}
+
+def course_rules():
+    docs=load_documents([SKILLS/n/'SKILL.md' for n in
+                         ('student-diagnosis','student-profile','course-analysis','lesson-planning')]+
+                        [RULES['学情'],RULES['作答'],HERE/'writing-and-layout.md'])
+    return {**docs,**preparation_gate()}
 
 if __name__ == '__main__':
-    cli('teacher', RULES['讲稿'],teacher_rules,course_rules,product=PRODUCT)
+    if sys.argv[1:2] == ['chain']:
+        from templates.lesson_chain import main
+        main(sys.argv[2:], teacher_rules, check_classroom)
+    else:
+        cli('teacher', RULES['讲稿'],teacher_rules,course_rules,product=PRODUCT)

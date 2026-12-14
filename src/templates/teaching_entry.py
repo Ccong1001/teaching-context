@@ -40,10 +40,18 @@ TASKS = {
     "排课": ("仅规划教学路线与课时", ("学情",)),
     "反馈": ("先判定授权范围，再处理反馈", ("反馈",)),
     "讲稿": ("只改指定讲稿，其他材料仅供对照", ("讲稿",)),
-    "预审": ("只读预审讲稿，不改文件", ("讲稿",)),
+    "预审": ("只读预审讲稿，不改文件", ("讲稿", "教学")),
     "新课": ("只制作约定模块和成品", ("学情", "教学")),
     "同步": ("仅更新授权范围内的关联成品，修订后重验", ("同步", "作答")),
     "验收": ("只读验收，不重建、不发布", ("同步", "作答")),
+}
+
+PRIMARY = {
+    '文字初筛':'course-intake','资料复评':'course-intake',
+    '接课准备':'student-diagnosis','学生诊断':'student-diagnosis',
+    '课程分析':'course-analysis','排课':'lesson-planning',
+    '新课':'teaching-design','讲稿':'teacher-script','预审':'teacher-script',
+    '同步':'delivery-review','验收':'delivery-review','反馈':'feedback-learning',
 }
 
 
@@ -149,21 +157,25 @@ def main():
         except (ValueError,OSError) as exc:
             parser.error(str(exc))
     explicit = any(v is not None for v in (args.teacher,args.institution,args.student,args.course))
-    if args.task == "课程复盘":
+    def checked_text(path):
+        if path.resolve()!=path or not path.is_file():
+            parser.error('缺少本次任务的完整规范 '+path.name)
+        try:
+            text=path.read_text(encoding='utf-8')
+        except (OSError, UnicodeError) as exc:
+            parser.error(str(exc))
+        if not text.strip():
+            parser.error('规范为空：'+path.name)
+        return text
+
+    if args.task == "课程复盘" or args.task in PROFILES:
         if explicit or args.extra:
-            parser.error("复盘入口不自动读取私有档案")
-        path = SKILLS / "course-retrospective/SKILL.md"
-        print("课程复盘",path.relative_to(SKILLS.parent))
-        if not args.list:
-            print(path.read_text(encoding="utf-8"))
-        return
-    if args.task in PROFILES:
-        if explicit or args.extra:
-            parser.error("建档入口只读通用方法，不加载其他档案")
-        path = SKILLS / PROFILES[args.task] / "SKILL.md"
+            parser.error("复盘入口不自动读取私有档案" if args.task=="课程复盘" else "建档入口只读通用方法，不加载其他档案")
+        path = SKILLS / PROFILES.get(args.task,"course-retrospective") / "SKILL.md"
+        body=checked_text(path)
         print(args.task, path.relative_to(SKILLS.parent))
         if not args.list:
-            print(path.read_text(encoding="utf-8"))
+            print(body)
         return
     try:
         if any(v == "" for v in (args.teacher,args.institution,args.student,args.course)):
@@ -211,16 +223,15 @@ def main():
             paths["通用流程"] = generic
             args.extra = [k for k in args.extra if paths[k] != generic]
     keys = list(dict.fromkeys((*required, *args.extra)))
+    if '同步' in keys and '作答' not in keys:
+        keys.append('作答')
     unknown = [k for k in keys if k not in paths]
     if unknown:
         parser.error("未知规范：" + "、".join(unknown))
     docs = []
     for key in keys:
         path = paths[key]
-        try:
-            body = path.read_text(encoding="utf-8").strip()
-        except OSError as exc:
-            parser.error(str(exc))
+        body = checked_text(path).strip()
         if key in {"初筛流程", "复评流程", "接课流程", "选课"}:
             import re
             sections = re.split(r"(?m)(?=^## )", body)
@@ -241,7 +252,7 @@ def main():
         for layer in layers:
             path=SKILLS / "teaching-design/references" / (layer+".md")
             if not any(row[0]==path.relative_to(SKILLS.parent) for row in docs):
-                docs.append((path.relative_to(SKILLS.parent), path.read_text(encoding="utf-8").strip()))
+                docs.append((path.relative_to(SKILLS.parent), checked_text(path).strip()))
     supplements = []
     if not explicit and (args.task not in EARLY or "学情" in keys):
         import sys
@@ -251,6 +262,20 @@ def main():
             supplements = active(keys, layers)
         except (OSError, ValueError) as exc:
             parser.error(f"无法加载经验库：{exc}")
+    chosen=[PRIMARY[args.task]]
+    if '讲稿' in keys:
+        chosen.append('teacher-script')
+    if '同步' in keys:
+        chosen.append('delivery-review')
+    skills=[]
+    for name in dict.fromkeys(chosen):
+        file=SKILLS/name/'SKILL.md'
+        rel=file.relative_to(SKILLS.parent)
+        if any(path==rel for path,_ in docs):
+            continue
+        body=checked_text(file).strip()
+        skills.append((rel,body))
+    docs=skills+docs
     print(args.task, scope, " / ".join(keys), sep=" · ")
     shared = None
     for path, body in docs:
