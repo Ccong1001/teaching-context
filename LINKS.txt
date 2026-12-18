@@ -1,4 +1,4 @@
-Teaching 第 18 版。请先读项目摘要，再按问题读取下方直链。若某页截断，请报告最后读到的小节，不要推测后文。请区分已实现、已验证与未来计划。
+Evolving Tutor 公开基线第 18 版。请先读项目摘要，再按问题读取下方直链。若某页截断，请报告最后读到的小节，不要推测后文。请区分已实现、已验证与未来计划。
 
 项目摘要  https://raw.githubusercontent.com/Ccong1001/teaching-context/refs/heads/main/AGENT.md
 
